@@ -242,6 +242,33 @@ def test_teacher_sees_students_grades_under_each_class():
     assert not any(b.label == "Save grades" for b in at.button)
 
 
+def test_teacher_report_card_follows_the_gradebook():
+    auth.create_member("kim@gmail.com", "kim", "pw", "teacher")
+    auth.create_member("lee@gmail.com", "lee", "pw")
+    for name in ("Music", "Sport"):
+        rooms_db.create_room("kim", name)
+    rooms = {r["name"]: r for r in rooms_db.rooms_of_teacher("kim")}
+    for r in rooms.values():
+        rooms_db.join("lee", r["code"])
+    rooms_db.add_assignment("kim", rooms["Music"]["id"], "Recital", 100)
+    aid = rooms_db.gradebook("kim", rooms["Music"]["id"])["assignments"][0]["id"]
+
+    def card():
+        at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
+        at.session_state["user"] = "kim"
+        at.session_state["display_mode"] = "Both"
+        at.run()
+        assert not at.exception, at.exception
+        table = next(d.value for d in at.dataframe if list(d.value.columns) == ["Class", "Percent", "Grade", "Status"])
+        return dict(zip(table["Class"], table["Percent"])), {m.label: m.value for m in at.metric}
+
+    for score in (80, 30):  # the card changes when the gradebook does
+        rooms_db.set_scores("kim", rooms["Music"]["id"], [(aid, "lee", score)])
+        table, metrics = card()
+        assert table == {"Music": f"{score}%", "Sport": "—"}
+        assert metrics["Result"] == ("PASS" if score == 80 else "FAIL")
+
+
 def test_settings_offers_delete_things():
     _setup()
     at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)

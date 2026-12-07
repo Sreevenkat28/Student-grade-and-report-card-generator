@@ -264,6 +264,53 @@ def student_grades_tab(user):
             st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config=config)
 
 
+def student_report_card(user, mode):
+    """A student's report card across this teacher's classes, built from the gradebook (nothing to type)."""
+    st.markdown("#### 📝 Student report cards")
+    st.caption("Pick a student. The card follows your gradebook and covers only the classes you teach.")
+    classes = {}  # student -> [(room, percent or None)]
+    for room in rooms_db.rooms_of_teacher(user):
+        for student, pct in rooms_db.percents(user, room["id"]).items():
+            classes.setdefault(student, []).append((room, pct))
+    if not classes:
+        st.info("Report cards appear once students join your classrooms.")
+        return
+    who = st.selectbox("Student", sorted(classes), key="card_student")
+    scale, rules = prefs_db.load(user)
+    rows, percents, failed = [], [], []
+    for room, pct in classes[who]:
+        status = "Not graded yet" if pct is None else ("Pass" if pct >= room["pass_mark"] else "Fail")
+        rows.append({"Class": room["name"], "Percent": "—" if pct is None else f"{pct:g}%",
+                     "Grade": "—" if pct is None else grading.grade_for(scale, pct)[0], "Status": status})
+        if pct is not None:
+            percents.append(pct)
+            if status == "Fail":
+                failed.append(room["name"])
+    overall = round(sum(percents) / len(percents), 2) if percents else None
+    passed = overall is not None and overall >= rules["pass_overall"] and not (failed and rules["require_all"])
+    df = pd.DataFrame(rows)
+    if mode == "Letter grades":
+        df = df.drop(columns=["Percent"])
+    elif mode == "Percentages":
+        df = df.drop(columns=["Grade"])
+    summary = []
+    if mode != "Letter grades":
+        summary.append(("Percentage", "—" if overall is None else f"{overall:g}%"))
+    if mode != "Percentages":
+        summary.append(("Grade", "—" if overall is None else grading.grade_for(scale, overall)[0]))
+    summary.append(("Result", "—" if overall is None else ("PASS" if passed else "FAIL")))
+    with st.container(border=True, key="card_teacher_report"):
+        st.markdown(f"##### Report card: {who}")
+        st.dataframe(df, hide_index=True, width="stretch")
+        for column, (label, value) in zip(st.columns(len(summary)), summary):
+            column.metric(label, value)
+        if failed:
+            st.error("Below the pass mark in: " + ", ".join(failed))
+    doc = exporter.make_doc("Report Card", info=[("Name", who), ("Teacher", user), ("Date", f"{datetime.now():%d %b %Y}")] + summary,
+                            tables=[("Classes", df)])
+    exporter.download_ui(st, doc, f"report_card_{who}", "teacher_card")
+
+
 # ------------------------------------------------------------------ student
 def classrooms_tab(user):
     st.markdown("#### 🏫 Classrooms")

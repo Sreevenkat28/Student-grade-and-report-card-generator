@@ -976,6 +976,10 @@ with tab_report:
                     help="How results are shown: letter grades (A, B+), percentages (85%), or both. Saved to your account.")
     if mode != _saved_mode:
         prefs_db.save_display(user, mode)
+    if VIEW == "Teacher":
+        roles_ui.student_report_card(user, mode)
+        st.divider()
+        st.markdown("#### Make a custom report card")
     with st.form("student"):
         st.markdown("##### Student details")
         c1, c2 = st.columns(2)
