@@ -598,7 +598,7 @@ with head_l.popover(f"👤 {user}", width="stretch"):
     _gpa_txt = "—" if _sum["gpa"] is None else "%.2f" % _sum["gpa"]
     st.markdown(f'<div class="prof"><div class="avatar">{html.escape(user[:1].upper())}</div>'
                 f'<div><b>{html.escape(user)}</b>{_badge}<br><span>{html.escape(_email)}</span></div></div>'
-                f'<div class="stats"><div title="Classes you are taking now"><b>{len(_cls["current"])}</b>current classes</div>'
+                f'<div class="stats"><div title="Classes you are taking now"><b>{len(_cls["current"]) + len(rooms_db.rooms_of_teacher(user) if SHOW_TEACHING else [])}</b>current classes</div>'
                 f'<div title="Unweighted GPA from your My grades tab"><b>{_gpa_txt}</b>GPA</div>'
                 f'<div title="Files stored in your Files tab"><b>{_nfiles}</b>files</div></div>',
                 unsafe_allow_html=True)
@@ -1065,7 +1065,23 @@ def _class_list(title, status, empty_msg):
                      width="stretch", help="To remove this class, leave it in the Classrooms tab." if _t else "Remove")
 
 
+def _taught_list():
+    """Classrooms this account teaches, shown as class cards like the ones students get."""
+    rooms = rooms_db.rooms_of_teacher(user) if SHOW_TEACHING else []
+    if not rooms:
+        return
+    with st.container(border=True, key="card_classes_taught"):
+        st.markdown(f"#### 🏫 Classes you teach ({len(rooms)})")
+        for r in rooms:
+            n = len(rooms_db.roster(user, r["id"]))
+            st.markdown(f"<span class='chip'>{html.escape(r['name'])}</span>"
+                        f"<div class='teacher'>👩‍🏫 You teach this · {n} student{'' if n == 1 else 's'} · "
+                        f"Join code: {r['code']}</div>", unsafe_allow_html=True)
+        st.caption("Manage these in the Teaching tab.")
+
+
 with tab_classes:
+    _taught_list()
     _class_list("📘 Current classes", "current", "No current classes yet — add some below.")
     _class_list("📗 Previous classes", "previous", "No previous classes yet.")
     with st.form("add_class", clear_on_submit=True):

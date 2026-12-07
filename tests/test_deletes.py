@@ -178,6 +178,24 @@ def test_a_joined_class_is_on_every_screen_and_stays_while_enrolled():
     assert classes_db.list_classes("eddie") == {"current": [], "previous": ["Geology"]}
 
 
+def test_a_teacher_sees_the_classes_they_teach():
+    auth.create_member("tom@gmail.com", "tom", "pw", "teacher")
+    rooms_db.create_room("tom", "Astronomy")
+
+    def cards(who):
+        at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
+        at.session_state["user"] = who
+        at.run()
+        assert not at.exception, at.exception
+        return [m.value for m in at.markdown if "class='chip'" in m.value]
+
+    assert any("Astronomy" in c and "You teach this · 0 students" in c for c in cards("tom"))
+    _setup()
+    assert not any("You teach this" in c for c in cards("sam"))
+    rooms_db.delete_room("tom", rooms_db.rooms_of_teacher("tom")[0]["id"])
+    assert not any("Astronomy" in c for c in cards("tom"))
+
+
 def test_settings_offers_delete_things():
     _setup()
     at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
