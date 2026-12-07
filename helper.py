@@ -590,6 +590,8 @@ def _rename_class(user, a, b, actions):
     old = _match_class(user, a.strip(" .,!?"))
     if not old:
         return f'I couldn\'t find a class called "{a.strip()}".'
+    if old.lower() in overview.classroom_names(user):
+        return f"**{old}** is your teacher's classroom, so its name can't be changed."
     new = _cap(b)
     ok, msg = cdb.rename_class(user, old, new)
     if not ok:
@@ -877,6 +879,8 @@ def _handle_one(user, text, tabs, state=None):
         cls = _match_class(user, m.group("n"))
         if not cls:
             out["text"] = f'I couldn\'t find a class called "{m.group("n").strip()}".'
+        elif cls.lower() in overview.classroom_names(user):
+            out["text"] = f"**{cls}** is your teacher's classroom. Leave it in the **Classrooms** tab to remove it."
         else:
             state["pending"] = {"kind": "remove_class", "name": cls}
             out["text"] = f"Remove the class **{cls}**? Its recorded grades stay. Reply **yes** to confirm or **no** to cancel."

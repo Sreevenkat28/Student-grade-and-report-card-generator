@@ -48,6 +48,16 @@ def _test_averages(user):
     return {k: (round(sum(v) / len(v), 1), len(v)) for k, v in per.items()}
 
 
+def classroom_names(user):
+    """Lowercase names of the classrooms this student is in."""
+    return {r["name"].lower() for r in rooms_db.rooms_of_student(user)}
+
+
+def sync_classrooms(user):
+    """Every classroom the student is in is a real class in their own list, so all screens include it."""
+    cdb.add_classes(user, [r["name"] for r in rooms_db.rooms_of_student(user)], "current")  # listed ones are untouched
+
+
 def class_table(user):
     """One dict per class (current first, then previous) with everything derived from its grade."""
     my, finals = cdb.list_classes(user), cdb.get_finals(user)

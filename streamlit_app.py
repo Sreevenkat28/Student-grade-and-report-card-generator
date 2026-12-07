@@ -589,6 +589,7 @@ UI = {k: st.session_state[f"ui_{k}"] for k in UI_KEYS}
 _inject_motion(UI)
 st.session_state.setdefault("theme_mode", prefs_db.load_theme(user))
 _inject_theme(st.session_state["theme_mode"], UI["animations"] and UI["transitions"])
+overview.sync_classrooms(user)  # before anything reads the class list
 head_l, _head_gap, head_theme = st.columns([2, 3, 1], vertical_alignment="center")
 with head_l.popover(f"👤 {user}", width="stretch"):
     _email = auth.get_email(user) or "—"
@@ -1060,8 +1061,8 @@ def _class_list(title, status, empty_msg):
             a.markdown(f"<span class='chip'>{html.escape(n)}{html.escape(_g)}</span>{_who}", unsafe_allow_html=True)
             b.button(move_label, key=f"mv_{status}_{n}", on_click=_move, args=(n, other),
                      width="stretch", help=f"Move to {other} classes")
-            c.button("🗑", key=f"rm_{status}_{n}", on_click=_delete, args=(n,),
-                     width="stretch", help="Remove")
+            c.button("🗑", key=f"rm_{status}_{n}", on_click=_delete, args=(n,), disabled=bool(_t),
+                     width="stretch", help="To remove this class, leave it in the Classrooms tab." if _t else "Remove")
 
 
 with tab_classes:

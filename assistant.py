@@ -167,6 +167,8 @@ def _remove_class(user, a, _ctx):
     found, _ = _find_class(user, a.get("name"))
     if not found:
         raise ValueError(f'No class named "{a.get("name")}".')
+    if found.lower() in overview.classroom_names(user):
+        raise ValueError(f"{found} is a classroom class. Leave it in the Classrooms tab to remove it.")
     cdb.remove_class(user, found)
     return {"removed": found}, f"Removed class {found}"
 

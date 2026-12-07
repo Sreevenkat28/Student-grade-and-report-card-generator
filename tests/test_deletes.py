@@ -154,6 +154,30 @@ def test_joining_puts_the_class_on_the_report_card_at_once():
     assert metrics["Total"] == "90 / 100" and metrics["Result"] == "PASS"
 
 
+def test_a_joined_class_is_on_every_screen_and_stays_while_enrolled():
+    import helper
+    import overview
+    auth.create_member("ed@gmail.com", "eddie", "pw")
+    classes_db.mark_onboarded("eddie")
+    rooms_db.create_room("tina", "Geology")
+    rooms_db.join("eddie", next(r for r in rooms_db.rooms_of_teacher("tina") if r["name"] == "Geology")["code"])
+    at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
+    at.session_state["user"] = "eddie"
+    at.run()  # nothing added by hand: the app lists the class itself
+    assert not at.exception, at.exception
+    assert classes_db.list_classes("eddie")["current"] == ["Geology"]
+    tables = [d.value for d in at.dataframe]  # My grades editor and summary, report card table, GPA table
+    for column in ("Class", "Subject", "Course"):
+        assert any(column in t.columns and "Geology" in list(t[column]) for t in tables), column
+    assert any("Geology" in m.value and "Teacher: tina" in m.value for m in at.markdown)
+    assert next(b for b in at.button if b.key == "rm_current_Geology").disabled
+    for command in ("remove class geology", "rename geology to rocks"):
+        assert "teacher's classroom" in helper.handle("eddie", command, {}, {})["text"]
+    classes_db.set_status("eddie", "Geology", "previous")
+    overview.sync_classrooms("eddie")
+    assert classes_db.list_classes("eddie") == {"current": [], "previous": ["Geology"]}
+
+
 def test_settings_offers_delete_things():
     _setup()
     at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
