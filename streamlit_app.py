@@ -22,6 +22,7 @@ import gpa as gpa_lib
 import grading
 import prefs_db
 import roles_ui
+import rooms_db
 
 DEFAULT_SUBJECTS = ["Mathematics", "Science", "English", "Social Studies", "Computer Science"]
 
@@ -72,6 +73,7 @@ st.markdown(
           border-radius: 12px; padding: 12px 14px;}
       div[data-testid="stForm"] {border-radius: 14px;}
       button[role="tab"] {font-weight: 600; font-size: 1.02rem;}
+      .teacher {font-size:.85rem; opacity:.7; margin:.2rem 0 0 .7rem;}
       .chip {display:inline-block; padding:.25rem .7rem; border-radius:999px; font-weight:600;
              background: rgba(124,77,255,.18); border:1px solid rgba(124,77,255,.4); margin:.15rem .2rem 0 0;}
 
@@ -1028,12 +1030,16 @@ def _class_list(title, status, empty_msg):
         st.markdown(f"#### {title} ({len(my[status])})")
         if not my[status]:
             st.caption(empty_msg)
+        # classes joined with a teacher's code show who teaches them
+        teachers = {r["name"].lower(): r["teacher"] for r in rooms_db.rooms_of_student(user)}
         for n in my[status]:
             a, b, c = st.columns([5, 3, 1], vertical_alignment="center")
             _r = CLS_BY.get(n.lower())
             _g = f" · {_r['gpa_letter'] or ''} {_r['percent']:g}%" if _r and _r["percent"] is not None else (
                 f" · {_r['gpa_letter']}" if _r and _r["gpa_letter"] else "")
-            a.markdown(f"<span class='chip'>{html.escape(n)}{html.escape(_g)}</span>", unsafe_allow_html=True)
+            _t = teachers.get(n.lower())
+            _who = f"<div class='teacher'>👩‍🏫 Teacher: {html.escape(_t)}</div>" if _t else ""
+            a.markdown(f"<span class='chip'>{html.escape(n)}{html.escape(_g)}</span>{_who}", unsafe_allow_html=True)
             b.button(move_label, key=f"mv_{status}_{n}", on_click=_move, args=(n, other),
                      width="stretch", help=f"Move to {other} classes")
             c.button("🗑", key=f"rm_{status}_{n}", on_click=_delete, args=(n,),

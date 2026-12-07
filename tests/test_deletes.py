@@ -104,6 +104,17 @@ def test_report_card_can_be_deleted():
     assert classes_db.get_finals("sam")  # grades are untouched
 
 
+def test_class_card_names_the_teacher_only_for_joined_classes():
+    _setup()
+    classes_db.add_classes("sam", ["Art"], "current")
+    at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
+    at.session_state["user"] = "sam"
+    at.run()
+    cards = [m.value for m in at.markdown if "class='chip'" in m.value]
+    assert any("Biology" in c and "Teacher: tina" in c for c in cards), cards
+    assert any("Art" in c and "Teacher:" not in c for c in cards), cards
+
+
 def test_settings_offers_delete_things():
     _setup()
     at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
