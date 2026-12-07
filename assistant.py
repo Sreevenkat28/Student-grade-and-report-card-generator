@@ -100,7 +100,7 @@ TOOLS = [
     {"name": "save_note", "description": "Save text (e.g. a study plan) as a .md file in the student's Files tab.",
      "input_schema": _s({"title": {"type": "string"}, "content": {"type": "string"}}, ["title", "content"])},
     {"name": "go_to_tab", "description": "Switch the app to a tab so the student can see something.",
-     "input_schema": _s({"tab": {"type": "string", "enum": ["My grades", "Report card", "GPA", "Grading rules", "My classes",
+     "input_schema": _s({"tab": {"type": "string", "enum": ["My grades", "Student grades", "Report card", "GPA", "Grading rules", "My classes",
                                                            "Files", "Assistant", "Settings"]}}, ["tab"])},
 ]
 

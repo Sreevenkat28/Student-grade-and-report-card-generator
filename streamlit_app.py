@@ -637,7 +637,7 @@ if SUM["graded"]:
         _bits.append(f'<span title="Unweighted GPA on your GPA scale">🎯 GPA <b>{SUM["gpa"]:.2f}</b></span>')
     _bits.append(f'<span title="Classes that have a grade">✅ <b>{SUM["graded"]}/{SUM["total"]}</b> classes graded</span>')
     st.markdown('<div class="sumbar">' + "".join(_bits) + '</div>', unsafe_allow_html=True)
-else:
+elif VIEW != "Teacher":
     st.markdown('<div class="sumbar hint"><span>👋 Start in <b>✏️ My grades</b>: enter a grade for each class and the whole app fills in.</span></div>',
                 unsafe_allow_html=True)
 
@@ -824,6 +824,8 @@ if SHOW_CLASSROOMS:
     TAB_NAMES.append("🎒 Classrooms")
 if IS_ADMIN:
     TAB_NAMES.append("🛠 Admin")
+if VIEW == "Teacher":
+    TAB_NAMES[0] = "👥 Student grades"
 _tabs = st.tabs(TAB_NAMES)
 tab_grades, tab_report, tab_gpa, tab_rules, tab_classes, tab_files, tab_ai = _tabs[:7]
 TAB_BY_NAME = dict(zip(TAB_NAMES, _tabs))
@@ -833,72 +835,75 @@ my = cdb.list_classes(user)
 
 # ---- My grades tab (the one place you type grades; every other tab reads from it)
 with tab_grades:
-    st.markdown("#### ✏️ My grades")
-    st.caption("Type your grade for each class: a **letter** (A, B+) or a **percentage** (87 or 87%). Your Report card, "
-               "GPA, summary bar, My classes, assistant and profile all update from this, all at once.")
-    if not CT:
-        st.info("You have no classes yet. Add them in the **📚 My classes** tab first, then come back and enter a grade for each.")
+    if VIEW == "Teacher":  # teachers see their students' grades here instead of typing their own
+        roles_ui.student_grades_tab(user)
     else:
-        _lvl_names = [l["level"] for l in gpa_levels]
-        with st.form("my_grades"):
-            _edited = st.data_editor(
-                pd.DataFrame({"Class": [r["name"] for r in CT], "Status": [r["status"].title() for r in CT],
-                              "Grade": [r["entered_text"] for r in CT], "Credits": [r["credits"] for r in CT],
-                              "Level": [r["level"] for r in CT]}),
-                num_rows="fixed", hide_index=True, width="stretch", disabled=["Class", "Status"],
-                column_config={
-                    "Class": st.column_config.TextColumn(help="Add or remove classes in the My classes tab."),
-                    "Status": st.column_config.TextColumn(help="Current = taking now. Previous = finished."),
-                    "Grade": st.column_config.TextColumn(help="Your grade for this class: a letter from your GPA scale (A, B+...) "
-                                                              "or a percentage (87 or 87%). Leave empty if you have no grade yet."),
-                    "Credits": st.column_config.NumberColumn(min_value=0.5, max_value=20.0, step=0.5,
-                                                             help="How much the class counts in your GPA. A full-year class is usually 1, a semester 0.5."),
-                    "Level": st.column_config.SelectboxColumn(options=_lvl_names, required=True,
-                                                              help="Regular, Honors, AP / IB... harder levels add bonus points to the weighted GPA."),
-                })
-            _save_g = st.form_submit_button("Save grades", type="primary", width="stretch",
-                                            help="Updates every tab at once.")
-        _locked = {r["name"] for r in CT if r["source"] == "teacher"}
-        if _locked:
-            st.caption("🔒 Set by your teacher (editing these here has no effect): " + ", ".join(sorted(_locked)) + ".")
-        if _save_g:
-            _errs, _plan = [], []
-            for rec in _edited.to_dict("records"):
-                if rec["Class"] in _locked:
-                    continue
-                _p, _l, _e = overview.parse_grade(rec["Grade"], gpa_scale)
-                if _e:
-                    _errs.append(f"**{rec['Class']}**: {_e}")
-                else:
-                    _plan.append((rec, _p, _l))
-            if _errs:
-                st.error("  \n".join(_errs))
-            else:
-                for rec, _p, _l in _plan:
-                    if _p is None and not _l:
-                        cdb.delete_final(user, rec["Class"])
+        st.markdown("#### ✏️ My grades")
+        st.caption("Type your grade for each class: a **letter** (A, B+) or a **percentage** (87 or 87%). Your Report card, "
+                   "GPA, summary bar, My classes, assistant and profile all update from this, all at once.")
+        if not CT:
+            st.info("You have no classes yet. Add them in the **📚 My classes** tab first, then come back and enter a grade for each.")
+        else:
+            _lvl_names = [l["level"] for l in gpa_levels]
+            with st.form("my_grades"):
+                _edited = st.data_editor(
+                    pd.DataFrame({"Class": [r["name"] for r in CT], "Status": [r["status"].title() for r in CT],
+                                  "Grade": [r["entered_text"] for r in CT], "Credits": [r["credits"] for r in CT],
+                                  "Level": [r["level"] for r in CT]}),
+                    num_rows="fixed", hide_index=True, width="stretch", disabled=["Class", "Status"],
+                    column_config={
+                        "Class": st.column_config.TextColumn(help="Add or remove classes in the My classes tab."),
+                        "Status": st.column_config.TextColumn(help="Current = taking now. Previous = finished."),
+                        "Grade": st.column_config.TextColumn(help="Your grade for this class: a letter from your GPA scale (A, B+...) "
+                                                                  "or a percentage (87 or 87%). Leave empty if you have no grade yet."),
+                        "Credits": st.column_config.NumberColumn(min_value=0.5, max_value=20.0, step=0.5,
+                                                                 help="How much the class counts in your GPA. A full-year class is usually 1, a semester 0.5."),
+                        "Level": st.column_config.SelectboxColumn(options=_lvl_names, required=True,
+                                                                  help="Regular, Honors, AP / IB... harder levels add bonus points to the weighted GPA."),
+                    })
+                _save_g = st.form_submit_button("Save grades", type="primary", width="stretch",
+                                                help="Updates every tab at once.")
+            _locked = {r["name"] for r in CT if r["source"] == "teacher"}
+            if _locked:
+                st.caption("🔒 Set by your teacher (editing these here has no effect): " + ", ".join(sorted(_locked)) + ".")
+            if _save_g:
+                _errs, _plan = [], []
+                for rec in _edited.to_dict("records"):
+                    if rec["Class"] in _locked:
+                        continue
+                    _p, _l, _e = overview.parse_grade(rec["Grade"], gpa_scale)
+                    if _e:
+                        _errs.append(f"**{rec['Class']}**: {_e}")
                     else:
-                        _cr = rec["Credits"] if rec["Credits"] == rec["Credits"] and rec["Credits"] else 1.0
-                        cdb.set_final(user, rec["Class"], _p, _l, _cr, rec["Level"] if rec["Level"] in _lvl_names else None)
-                st.toast("Grades saved. Every tab is updated.")
-                st.rerun()
-        s1, s2, s3 = st.columns(3)
-        s1.metric("Average", "—" if SUM["avg_percent"] is None else f"{SUM['avg_percent']:g}%",
-                  help="Average of the percentages of all your graded classes.")
-        s2.metric("GPA", "—" if SUM["gpa"] is None else f"{SUM['gpa']:.2f}",
-                  help="Unweighted GPA on your GPA scale, across all graded classes (current and previous).")
-        s3.metric("Weighted GPA", "—" if SUM["gpa_weighted"] is None else f"{SUM['gpa_weighted']:.2f}",
-                  help="Like GPA, but Honors / AP classes add bonus points.")
-        st.markdown("##### How your grades are used")
-        st.dataframe(pd.DataFrame([{
-            "Class": r["name"], "Your grade": r["entered_text"] or "—",
-            "Percent": "—" if r["percent"] is None else f"{r['percent']:g}%",
-            "GPA letter": r["gpa_letter"] or "—",
-            "Report card grade": "—" if r["percent"] is None else (r["entered_letter"] or grading.grade_for(scale, r["percent"])[0]),
-            "From": {"entered": "your grade", "tests": "test average", "teacher": "🔒 your teacher"}.get(r["source"], "—"),
-        } for r in CT]), width="stretch", hide_index=True)
-        st.caption("A letter is turned into a percentage with your GPA scale (the lowest % that earns it), and a percentage "
-                   "into a letter the same way. If a class has no grade here, the average of its recorded test scores is used.")
+                        _plan.append((rec, _p, _l))
+                if _errs:
+                    st.error("  \n".join(_errs))
+                else:
+                    for rec, _p, _l in _plan:
+                        if _p is None and not _l:
+                            cdb.delete_final(user, rec["Class"])
+                        else:
+                            _cr = rec["Credits"] if rec["Credits"] == rec["Credits"] and rec["Credits"] else 1.0
+                            cdb.set_final(user, rec["Class"], _p, _l, _cr, rec["Level"] if rec["Level"] in _lvl_names else None)
+                    st.toast("Grades saved. Every tab is updated.")
+                    st.rerun()
+            s1, s2, s3 = st.columns(3)
+            s1.metric("Average", "—" if SUM["avg_percent"] is None else f"{SUM['avg_percent']:g}%",
+                      help="Average of the percentages of all your graded classes.")
+            s2.metric("GPA", "—" if SUM["gpa"] is None else f"{SUM['gpa']:.2f}",
+                      help="Unweighted GPA on your GPA scale, across all graded classes (current and previous).")
+            s3.metric("Weighted GPA", "—" if SUM["gpa_weighted"] is None else f"{SUM['gpa_weighted']:.2f}",
+                      help="Like GPA, but Honors / AP classes add bonus points.")
+            st.markdown("##### How your grades are used")
+            st.dataframe(pd.DataFrame([{
+                "Class": r["name"], "Your grade": r["entered_text"] or "—",
+                "Percent": "—" if r["percent"] is None else f"{r['percent']:g}%",
+                "GPA letter": r["gpa_letter"] or "—",
+                "Report card grade": "—" if r["percent"] is None else (r["entered_letter"] or grading.grade_for(scale, r["percent"])[0]),
+                "From": {"entered": "your grade", "tests": "test average", "teacher": "🔒 your teacher"}.get(r["source"], "—"),
+            } for r in CT]), width="stretch", hide_index=True)
+            st.caption("A letter is turned into a percentage with your GPA scale (the lowest % that earns it), and a percentage "
+                       "into a letter the same way. If a class has no grade here, the average of its recorded test scores is used.")
 
 
 # ---- Report card tab

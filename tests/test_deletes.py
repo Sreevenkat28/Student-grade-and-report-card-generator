@@ -224,6 +224,24 @@ def test_a_saved_score_gives_the_class_grade():
     assert row["percent"] == 95 and row["source"] == "teacher"
 
 
+def test_teacher_sees_students_grades_under_each_class():
+    auth.create_member("ivy@gmail.com", "ivy", "pw", "teacher")
+    auth.create_member("jon@gmail.com", "jon", "pw")
+    rooms_db.create_room("ivy", "Civics")
+    room = rooms_db.rooms_of_teacher("ivy")[0]
+    rooms_db.join("jon", room["code"])
+    rooms_db.add_assignment("ivy", room["id"], "Essay", 50)
+    rooms_db.set_scores("ivy", room["id"], [(rooms_db.gradebook("ivy", room["id"])["assignments"][0]["id"], "jon", 45)])
+    at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
+    at.session_state["user"] = "ivy"
+    at.run()
+    assert not at.exception, at.exception
+    assert any("Civics" in m.value for m in at.markdown)
+    t = next(d.value for d in at.dataframe if "Class grade" in d.value.columns)
+    assert list(t["Student"]) == ["jon"] and list(t["Percent"]) == ["90%"] and list(t["Class grade"]) == ["A+"]
+    assert not any(b.label == "Save grades" for b in at.button)
+
+
 def test_settings_offers_delete_things():
     _setup()
     at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)

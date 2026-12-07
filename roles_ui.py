@@ -233,6 +233,37 @@ def teaching_tab(user):
                 st.rerun()
 
 
+def student_grades_tab(user):
+    """Every class this teacher has, with its students' grades underneath. Read straight from the gradebook."""
+    st.markdown("#### 👥 Student grades")
+    st.caption("Your students' grades, class by class. They update when you save scores in **🏫 Teaching → Gradebook**.")
+    rooms = rooms_db.rooms_of_teacher(user)
+    if not rooms:
+        st.info("You have no classrooms yet. Create one in the **🏫 Teaching** tab.")
+        return
+    scale = prefs_db.load(user)[0]
+    for room in rooms:
+        book, percents = rooms_db.gradebook(user, room["id"]), rooms_db.percents(user, room["id"])
+        with st.container(border=True, key=f"card_students_{room['id']}"):
+            st.markdown(f"##### 📘 {room['name']}")
+            if not book["students"]:
+                st.caption(f"No students yet. Join code: {room['code']}")
+                continue
+            rows = []
+            for s in book["students"]:
+                pct = percents.get(s)
+                row = {"Student": s, "Class grade": "Not graded yet" if pct is None else grading.grade_for(scale, pct)[0],
+                       "Percent": "—" if pct is None else f"{pct:g}%"}
+                for a in book["assignments"]:
+                    mark = book["scores"].get((a["id"], s))
+                    row[f"{a['title']} (#{a['id']})"] = "—" if mark is None else f"{mark:g} / {a['max']:g}"
+                rows.append(row)
+            titles = [a["title"] for a in book["assignments"]]
+            config = {f"{a['title']} (#{a['id']})": st.column_config.TextColumn(
+                a["title"] if titles.count(a["title"]) == 1 else f"{a['title']} (#{a['id']})") for a in book["assignments"]}
+            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config=config)
+
+
 # ------------------------------------------------------------------ student
 def classrooms_tab(user):
     st.markdown("#### 🏫 Classrooms")

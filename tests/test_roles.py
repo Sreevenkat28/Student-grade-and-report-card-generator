@@ -115,7 +115,7 @@ def test_each_role_sees_its_own_tabs():
     assert "🎒 Classrooms" in labels and "🏫 Teaching" not in labels and "🛠 Admin" not in labels
     _, labels = _tabs("tina")
     assert "🏫 Teaching" in labels and "🎒 Classrooms" not in labels and "🛠 Admin" not in labels
-    assert "✏️ My grades" in labels                              # teachers keep every student feature
+    assert "👥 Student grades" in labels and "✏️ My grades" not in labels  # teachers see their students instead
     _, labels = _tabs("owner")
     assert "🛠 Admin" not in labels                              # no device file -> no admin
 
