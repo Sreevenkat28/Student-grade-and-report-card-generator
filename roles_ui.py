@@ -96,7 +96,7 @@ def teaching_tab(user):
                 g1, g2, g3 = st.columns(3)
                 g1.metric("Class grade", grading.grade_for(scale, average)[0],
                           help="The letter for the class average, using your grade scale.")
-                g2.metric("Class average", f"{average:g}%", help="Average of every graded student's total.")
+                g2.metric("Class average", f"{sum(marked) / len(marked):.1f}%", help="Average of every graded student's total.")
                 g3.metric("Students graded", f"{len(marked)} of {len(book['students'])}")
             with st.form(f"gradebook_{rid}"):
                 edited = st.data_editor(frame, hide_index=True, width="stretch", num_rows="fixed",

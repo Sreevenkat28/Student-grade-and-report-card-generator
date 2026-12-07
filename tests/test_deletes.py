@@ -216,7 +216,7 @@ def test_a_saved_score_gives_the_class_grade():
     rooms_db.set_scores("gina", room["id"], [(rooms_db.gradebook("gina", room["id"])["assignments"][0]["id"], "hal", 95)])
     at = teacher()
     metrics = {m.label: m.value for m in at.metric}
-    assert metrics["Class grade"] == "A+" and metrics["Class average"] == "95%" and metrics["Students graded"] == "1 of 1"
+    assert metrics["Class grade"] == "A+" and metrics["Class average"] == "95.0%" and metrics["Students graded"] == "1 of 1"
     book = next(d.value for d in at.dataframe if "Total %" in d.value.columns)
     assert list(book["Total %"]) == ["95%"] and list(book["Grade"]) == ["A+"]
     import overview
