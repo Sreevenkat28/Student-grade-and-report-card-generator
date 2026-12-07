@@ -87,10 +87,20 @@ def teaching_tab(user):
                 config[col] = st.column_config.NumberColumn(f"{a['title']} / {a['max']:g}", min_value=0.0,
                                                             max_value=float(a["max"]), help="Leave empty if not marked.")
             data["Total %"] = [None if percents[s] is None else f"{percents[s]:g}%" for s in book["students"]]
+            scale = prefs_db.load(user)[0]
+            data["Grade"] = [None if percents[s] is None else grading.grade_for(scale, percents[s])[0] for s in book["students"]]
             frame = pd.DataFrame(data)
+            marked = [v for v in percents.values() if v is not None]
+            if marked:
+                average = round(sum(marked) / len(marked), 2)
+                g1, g2, g3 = st.columns(3)
+                g1.metric("Class grade", grading.grade_for(scale, average)[0],
+                          help="The letter for the class average, using your grade scale.")
+                g2.metric("Class average", f"{average:g}%", help="Average of every graded student's total.")
+                g3.metric("Students graded", f"{len(marked)} of {len(book['students'])}")
             with st.form(f"gradebook_{rid}"):
                 edited = st.data_editor(frame, hide_index=True, width="stretch", num_rows="fixed",
-                                        disabled=["Student", "Total %"], column_config=config)
+                                        disabled=["Student", "Total %", "Grade"], column_config=config)
                 if st.form_submit_button("Save scores", type="primary", width="stretch"):
                     changes = []
                     for rec in edited.to_dict("records"):

@@ -196,6 +196,34 @@ def test_a_teacher_sees_the_classes_they_teach():
     assert not any("Astronomy" in c for c in cards("tom"))
 
 
+def test_a_saved_score_gives_the_class_grade():
+    auth.create_member("gina@gmail.com", "gina", "pw", "teacher")
+    auth.create_member("hal@gmail.com", "hal", "pw")
+    classes_db.mark_onboarded("hal")
+    rooms_db.create_room("gina", "Latin")
+    room = rooms_db.rooms_of_teacher("gina")[0]
+    rooms_db.join("hal", room["code"])
+    rooms_db.add_assignment("gina", room["id"], "Test", 100)
+
+    def teacher():
+        at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
+        at.session_state["user"] = "gina"
+        at.run()
+        assert not at.exception, at.exception
+        return at
+
+    assert not any(m.label == "Class grade" for m in teacher().metric)  # nothing graded yet
+    rooms_db.set_scores("gina", room["id"], [(rooms_db.gradebook("gina", room["id"])["assignments"][0]["id"], "hal", 95)])
+    at = teacher()
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["Class grade"] == "A+" and metrics["Class average"] == "95%" and metrics["Students graded"] == "1 of 1"
+    book = next(d.value for d in at.dataframe if "Total %" in d.value.columns)
+    assert list(book["Total %"]) == ["95%"] and list(book["Grade"]) == ["A+"]
+    import overview
+    row = next(r for r in overview.class_table("hal") if r["name"] == "Latin")
+    assert row["percent"] == 95 and row["source"] == "teacher"
+
+
 def test_settings_offers_delete_things():
     _setup()
     at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
