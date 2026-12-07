@@ -234,6 +234,7 @@ def classrooms_tab(user):
             ok, msg = rooms_db.join(user, code)
             if ok:
                 cdb.add_classes(user, [msg], "current")
+                cdb.set_status(user, msg, "current")  # in case it was already listed as a previous class
                 st.toast(f"You joined {msg}.")
                 st.rerun()
             st.error(msg)

@@ -902,12 +902,17 @@ with tab_grades:
 
 # ---- Report card tab
 def _render_report(student, res, mode):
+    res = overview.with_classrooms(user, res, scale, rules)
     df = pd.DataFrame(res["rows"])
+    pending = any(r["Marks"] is None for r in res["rows"])
+    if pending:  # mixed numbers and blanks: show everything as text
+        for col_name in ("Marks", "Max"):
+            df[col_name] = df[col_name].map(lambda v: "—" if v is None or v != v else f"{v:g}")
     show_pct, show_letter = mode in ("Percentages", "Both"), mode in ("Letter grades", "Both")
     if not show_pct:
         df = df.drop(columns=["%"])
     else:
-        df["%"] = df["%"].map(lambda v: f"{v:g}%")
+        df["%"] = df["%"].map(lambda v: "—" if v is None or v != v else f"{v:g}%")
     if not show_letter:
         df = df.drop(columns=["Grade"])
     with st.container(border=True, key="card_1"):
@@ -922,16 +927,21 @@ def _render_report(student, res, mode):
 
         st.dataframe(df, width="stretch", hide_index=True)
 
-        metrics = [("Total", f"{res['total']:g} / {res['max_total']:g}")]
+        graded = res["pct"] is not None
+        metrics = [("Total", f"{res['total']:g} / {res['max_total']:g}" if graded else "—")]
         if show_pct:
-            metrics.append(("Percentage", f"{res['pct']}%"))
+            metrics.append(("Percentage", f"{res['pct']}%" if graded else "—"))
         if show_letter:
             metrics.append(("Grade", res["grade"]))
-        metrics.append(("Result", "PASS" if res["passed"] else "FAIL"))
+        metrics.append(("Result", ("PASS" if res["passed"] else "FAIL") if graded else "—"))
         for col, (label, value) in zip(st.columns(len(metrics)), metrics):
             col.metric(label, value, help=RESULT_HELP.get(label))
 
-        if res["passed"]:
+        if pending and graded:
+            st.caption("Classes marked **Not graded yet** are not counted in the total.")
+        if not graded:
+            st.info(f"**Remarks:** {res['remark']}")
+        elif res["passed"]:
             st.success(f"**Remarks:** {res['remark']}")
         else:
             msg = f"**Remarks:** {res['remark']}"
@@ -996,7 +1006,15 @@ with tab_report:
         if not name.strip():
             st.error("Please enter the student's name.")
         else:
-            res, err = grading.compute_result(table.to_dict("records"), scale, rules)
+            # a classroom class your teacher hasn't graded may be left blank; it is still listed on the card
+            joined = overview.joined_classes(user)
+            records = [r for r in table.to_dict("records")
+                       if not (str(r["Subject"]).lower() in joined and pd.isna(r["Marks"]))]
+            if records or not joined:
+                res, err = grading.compute_result(records, scale, rules)
+            else:
+                res, err = {"rows": [], "total": 0, "max_total": 0, "pct": None, "grade": "—",
+                            "remark": "", "passed": None, "failed": []}, None
             if err:
                 st.error(err)
                 st.session_state.pop("last_report", None)

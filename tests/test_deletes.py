@@ -115,6 +115,45 @@ def test_class_card_names_the_teacher_only_for_joined_classes():
     assert any("Art" in c and "Teacher:" not in c for c in cards), cards
 
 
+def test_joining_puts_the_class_on_the_report_card_at_once():
+    auth.create_member("new@gmail.com", "nina", "pw")
+    classes_db.mark_onboarded("nina")
+    rooms_db.create_room("tina", "Physics")
+    room = next(r for r in rooms_db.rooms_of_teacher("tina") if r["name"] == "Physics")
+
+    def app():
+        at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
+        at.session_state["user"] = "nina"
+        return at.run()
+
+    def card(at):
+        return next(d.value for d in at.dataframe if "Teacher" in d.value.columns), {m.label: m.value for m in at.metric}
+
+    at = app()
+    next(t for t in at.text_input if t.label == "Join code").input(room["code"])
+    next(b for b in at.button if b.label == "Join classroom").click().run()
+    assert classes_db.list_classes("nina")["current"] == ["Physics"]
+    next(t for t in at.text_input if t.label == "Student name").input("Nina")
+    next(b for b in at.button if b.label == "Generate report card").click().run()
+    assert not at.exception and not at.error, [e.value for e in at.error]
+    df, metrics = card(at)
+    assert list(df["Subject"]) == ["Physics"] and list(df["Teacher"]) == ["tina"]
+    assert list(df["Status"]) == ["Not graded yet"] and metrics["Result"] == "—"
+
+    # a card generated earlier picks up the teacher's grade, and a classroom joined later
+    rooms_db.add_assignment("tina", room["id"], "Lab", 20)
+    rooms_db.set_scores("tina", room["id"], [(rooms_db.gradebook("tina", room["id"])["assignments"][0]["id"], "nina", 18)])
+    rooms_db.create_room("tina", "Drama")
+    drama = next(r for r in rooms_db.rooms_of_teacher("tina") if r["name"] == "Drama")
+    rooms_db.join("nina", drama["code"])
+    classes_db.add_classes("nina", ["Drama"], "current")
+    at.run()
+    df, metrics = card(at)
+    assert not at.exception
+    assert list(df["Subject"]) == ["Physics", "Drama"] and list(df["Marks"]) == ["90", "—"]
+    assert metrics["Total"] == "90 / 100" and metrics["Result"] == "PASS"
+
+
 def test_settings_offers_delete_things():
     _setup()
     at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)

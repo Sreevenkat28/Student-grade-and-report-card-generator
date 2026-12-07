@@ -9,6 +9,7 @@ import re
 
 import classes_db as cdb
 import gpa as gpa_lib
+import grading
 import prefs_db
 import rooms_db
 
@@ -127,3 +128,35 @@ def apply_entered_letters(user, res):
         if r and r["percent"] is not None and abs(row["Marks"] - r["percent"]) < 0.01 and row["Max"] == 100:
             row["Grade"] = r["entered_letter"]
     return res
+
+
+def joined_classes(user):
+    """{lowercase name: {name, teacher, percent}} for classroom classes the student is taking now."""
+    current = {n.lower() for n in cdb.list_classes(user)["current"]}
+    return {r["name"].lower(): {"name": r["name"], "teacher": r["teacher"], "percent": rooms_db.my_percent(user, r["id"])}
+            for r in rooms_db.rooms_of_student(user) if r["name"].lower() in current}
+
+
+def with_classrooms(user, res, scale, rules):
+    """Make a report card list every joined classroom class, using the teacher's latest grade.
+
+    A class the teacher hasn't graded is listed as such and left out of the totals.
+    """
+    joined = joined_classes(user)
+    if not joined:
+        return res
+    items = [{"Subject": r["Subject"], "Marks": r["Marks"], "Max": r["Max"]}
+             for r in res["rows"] if r["Subject"].lower() not in joined]
+    items += [{"Subject": j["name"], "Marks": j["percent"], "Max": 100.0}
+              for j in joined.values() if j["percent"] is not None]
+    if items:
+        out = apply_entered_letters(user, grading.compute_result(items, scale, rules)[0])
+    else:
+        out = {"rows": [], "total": 0, "max_total": 0, "pct": None, "grade": "—",
+               "remark": "Waiting for your teacher to add grades", "passed": None, "failed": []}
+    for row in out["rows"]:
+        row["Teacher"] = joined.get(row["Subject"].lower(), {}).get("teacher", "—")
+    out["rows"] += [{"Subject": j["name"], "Marks": None, "Max": None, "%": None, "Grade": "—",
+                     "Status": "Not graded yet", "Teacher": j["teacher"]}
+                    for j in joined.values() if j["percent"] is None]
+    return out
