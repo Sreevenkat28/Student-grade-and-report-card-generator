@@ -145,6 +145,8 @@ def _add_classes(user, a, _ctx):
     names, status = a.get("names"), a.get("status")
     if status not in cdb.STATUSES or not isinstance(names, list) or not names:
         raise ValueError("Give a list of class names and a status of current or previous.")
+    if not overview.can_add_classes(user):
+        raise ValueError(overview.NO_SELF_CLASSES)
     parsed = cdb.parse_names("\n".join(str(n) for n in names[:20]))
     n = cdb.add_classes(user, parsed, status)
     return {"added": n, "requested": parsed}, f"Added {n} class(es) to {status}"
@@ -187,6 +189,8 @@ def _set_class_grade(user, a, _ctx):
         return {"cleared": name}, f"Cleared the grade for {name}"
     created = False
     if not found:
+        if not overview.can_add_classes(user):
+            raise ValueError(overview.NO_SELF_CLASSES)
         created = bool(cdb.add_classes(user, [name], "current"))
     level = a.get("level")
     names = {l["level"].lower(): l["level"] for l in lv}
@@ -212,6 +216,8 @@ def _record_grade(user, a, _ctx):
     name = found or " ".join(str(a.get("class_name") or "").split())
     created = False
     if not found and name:
+        if not overview.can_add_classes(user):
+            raise ValueError(overview.NO_SELF_CLASSES)
         created = bool(cdb.add_classes(user, [name], "current"))
     ok, msg = cdb.add_grade(user, name, a.get("marks"), a.get("max_marks", 100) or 100, a.get("label", ""))
     if not ok:

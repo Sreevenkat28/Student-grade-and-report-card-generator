@@ -120,7 +120,17 @@ def new_code(actor: str, room_id: int):
         return code
 
 
+def _unlist(c, room_id: int, student: str):
+    try:
+        c.execute("DELETE FROM classes WHERE username = ? AND status = 'current' AND name = "
+                  "(SELECT name FROM rooms WHERE id = ?) COLLATE NOCASE", (student, room_id))
+    except sqlite3.OperationalError:  # no class list has been created yet
+        pass
+
+
 def _delete_room(c, room_id: int):
+    for (student,) in c.execute("SELECT student FROM enrollments WHERE room_id = ?", (room_id,)).fetchall():
+        _unlist(c, room_id, student)
     c.execute("DELETE FROM scores WHERE assignment_id IN (SELECT id FROM assignments WHERE room_id = ?)", (room_id,))
     for table in ("assignments", "enrollments", "announcements", "materials"):
         c.execute(f"DELETE FROM {table} WHERE room_id = ?", (room_id,))
@@ -135,6 +145,8 @@ def delete_room(actor: str, room_id: int):
 
 
 def _remove(c, room_id: int, student: str):
+    if c.execute("SELECT 1 FROM enrollments WHERE room_id = ? AND student = ?", (room_id, student)).fetchone():
+        _unlist(c, room_id, student)
     c.execute("DELETE FROM scores WHERE student = ? AND assignment_id IN (SELECT id FROM assignments WHERE room_id = ?)",
               (student, room_id))
     c.execute("DELETE FROM enrollments WHERE room_id = ? AND student = ?", (room_id, student))

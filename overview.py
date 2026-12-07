@@ -7,6 +7,7 @@ No Streamlit imports.
 """
 import re
 
+import auth
 import classes_db as cdb
 import gpa as gpa_lib
 import grading
@@ -46,6 +47,15 @@ def _test_averages(user):
     for g in cdb.list_grades(user):
         per.setdefault(g["class"].lower(), []).append(g["percent"])
     return {k: (round(sum(v) / len(v), 1), len(v)) for k, v in per.items()}
+
+
+NO_SELF_CLASSES = ("Students get classes by joining with a teacher's code in the Classrooms tab. "
+                   "To work out a GPA with any courses, use the GPA tab.")
+
+
+def can_add_classes(user):
+    """Students only get classes by joining a classroom."""
+    return auth.get_role(user) != "student" or auth.is_admin(user)
 
 
 def classroom_names(user):

@@ -27,7 +27,7 @@ def fresh():
     """A new user with a few classes and an empty chat state."""
     _n[0] += 1
     u = f"user{_n[0]}"
-    auth.create_member(f"{u}@gmail.com", u, "pw")
+    auth.create_member(f"{u}@gmail.com", u, "pw", "teacher")  # students can't add classes
     cdb.add_classes(u, ["Math", "Physics", "Art"], "current")
     cdb.add_classes(u, ["Biology"], "previous")
     return u, {}

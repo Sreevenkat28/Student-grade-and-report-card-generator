@@ -269,6 +269,33 @@ def test_teacher_report_card_follows_the_gradebook():
         assert metrics["Result"] == ("PASS" if score == 80 else "FAIL")
 
 
+def test_students_get_classes_only_by_joining():
+    import helper
+    auth.create_member("max@gmail.com", "max", "pw")
+    rooms_db.create_room("tina", "Poetry")
+    room = next(r for r in rooms_db.rooms_of_teacher("tina") if r["name"] == "Poetry")
+
+    def app():
+        at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)
+        at.session_state["user"] = "max"
+        at.run()
+        assert not at.exception, at.exception
+        return at
+
+    at = app()  # a new student goes straight to the app, with no class questions and no way to add one
+    assert not at.text_area and not any(t.label == "Class name(s)" for t in at.text_input)
+    assert any(b.label == "Calculate GPA" for b in at.button)
+    for command in ("add classes physics", "my physics grade is A", "I got 4/5 in physics"):
+        helper.handle("max", command, {}, {})
+    assert classes_db.list_classes("max") == {"current": [], "previous": []}
+    rooms_db.join("max", room["code"])
+    app()
+    assert classes_db.list_classes("max")["current"] == ["Poetry"]
+    rooms_db.leave("max", room["id"])
+    app()
+    assert classes_db.list_classes("max")["current"] == []
+
+
 def test_settings_offers_delete_things():
     _setup()
     at = AppTest.from_file(os.path.join(ROOT, "streamlit_app.py"), default_timeout=60)

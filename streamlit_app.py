@@ -552,33 +552,8 @@ def _switch_user(target):
     st.rerun()
 
 
-if auth.get_role(user) == "teacher" and not cdb.is_onboarded(user):
-    cdb.mark_onboarded(user)   # the "your classes" questions are for students; teachers create classrooms instead
-
-# --------------------------------------------------------------------------- onboarding
 if not cdb.is_onboarded(user):
-    _inject_motion(_saved_ui)
-    _inject_theme(prefs_db.load_theme(user), _saved_ui["animations"] and _saved_ui["transitions"])
-    st.title("🎓 Welcome!")
-    st.markdown('<p class="sub">Tell us about your classes. You can change these any time.</p>',
-                unsafe_allow_html=True)
-    with st.form("onboarding"):
-        cur = st.text_area("📘 What classes are you taking right now?",
-                           help="Your current classes. They pre-fill the report card and GPA tables. You can change them later in My classes.",
-                           placeholder="One per line or separated by commas", height=120)
-        prev = st.text_area("📗 Any previous classes you've already completed? (optional)",
-                            help="Classes you finished in the past. Kept for your records and shown separately.",
-                            placeholder="One per line or separated by commas", height=120)
-        go = st.form_submit_button("Save & continue", type="primary", width="stretch")
-    skip = st.button("Skip for now", width="stretch")
-    if go or skip:
-        if go:
-            cdb.add_classes(user, cdb.parse_names(cur), "current")
-            cdb.add_classes(user, cdb.parse_names(prev), "previous")
-        cdb.mark_onboarded(user)
-        st.session_state.pop("just_signed_up", None)
-        st.rerun()
-    st.stop()
+    cdb.mark_onboarded(user)   # no class questions: students join classrooms, teachers create them
 
 # --------------------------------------------------------------------------- main app
 # These keys must be created in the same run as the profile-menu widgets that use them; creating them
@@ -842,7 +817,7 @@ with tab_grades:
         st.caption("Type your grade for each class: a **letter** (A, B+) or a **percentage** (87 or 87%). Your Report card, "
                    "GPA, summary bar, My classes, assistant and profile all update from this, all at once.")
         if not CT:
-            st.info("You have no classes yet. Add them in the **📚 My classes** tab first, then come back and enter a grade for each.")
+            st.info("You have no classes yet. Join one in the **🎒 Classrooms** tab, or add one in **📚 My classes** if you can.")
         else:
             _lvl_names = [l["level"] for l in gpa_levels]
             with st.form("my_grades"):
@@ -998,7 +973,7 @@ with tab_report:
         elif my["current"]:
             st.caption("Pre-filled with your current classes. Enter your grades in the **✏️ My grades** tab to fill in the marks. Hover a column heading for help.")
         else:
-            st.caption("Add or delete rows as needed. Hover a column heading for help. Add your classes in the My classes tab to pre-fill these.")
+            st.caption("Add or delete rows as needed. Hover a column heading for help. Your classes pre-fill these.")
         table = st.data_editor(
             pd.DataFrame({"Subject": subjects, "Marks": _marks,
                           "Max": [100.0] * len(subjects)}),
@@ -1091,25 +1066,27 @@ def _taught_list():
 
 with tab_classes:
     _taught_list()
-    _class_list("📘 Current classes", "current", "No current classes yet — add some below.")
+    _class_list("📘 Current classes", "current", "No current classes yet.")
     _class_list("📗 Previous classes", "previous", "No previous classes yet.")
-    with st.form("add_class", clear_on_submit=True):
-        st.markdown("##### Add classes")
-        names = st.text_input("Class name(s)", placeholder="Separate several with commas",
-                              help="One class, or several separated by commas, for example Math, Physics.")
-        where = st.radio("Add to", ["Current", "Previous"], horizontal=True,
-                         help="Current = classes you are taking now. Previous = classes you have finished.")
-        if st.form_submit_button("➕ Add", type="primary", width="stretch"):
-            parsed = cdb.parse_names(names)
-            if not parsed:
-                st.error("Enter at least one class name.")
-            else:
-                n = cdb.add_classes(user, parsed, where.lower())
-                if n == 0:
-                    st.warning("Those classes are already in your lists.")
+    if VIEW == "Student":
+        st.info("To add a class, join it with your teacher's code in the **🎒 Classrooms** tab.")
+    else:
+        with st.form("add_class", clear_on_submit=True):
+            st.markdown("##### Add classes")
+            names = st.text_input("Class name(s)", placeholder="Separate several with commas",
+                                  help="One class, or several separated by commas, for example Math, Physics.")
+            where = st.radio("Add to", ["Current", "Previous"], horizontal=True,
+                             help="Current = classes you are taking now. Previous = classes you have finished.")
+            if st.form_submit_button("➕ Add", type="primary", width="stretch"):
+                parsed = cdb.parse_names(names)
+                if not parsed:
+                    st.error("Enter at least one class name.")
                 else:
-                    st.rerun()
-
+                    n = cdb.add_classes(user, parsed, where.lower())
+                    if n == 0:
+                        st.warning("Those classes are already in your lists.")
+                    else:
+                        st.rerun()
 
 # ---- Recorded grades (My classes tab)
 with tab_classes:
@@ -1316,6 +1293,7 @@ with tab_ai:
 # ---- GPA tab
 with tab_gpa:
     st.markdown("#### GPA calculator")
+    st.caption("Add any course and grade you like here. It only calculates; it doesn't change your classes.")
     gmode = st.radio("Enter grades as", ["Letter grades", "Percentages"], horizontal=True, key="gpa_mode",
                      help="Letter grades: pick A, B+, etc. Percentages: type 0-100 and it is converted to a letter with the cut-offs in your GPA scale.")
     st.caption("Uses your GPA scale. Weighted GPA adds each course level's bonus (no bonus for a 0-point grade). "
